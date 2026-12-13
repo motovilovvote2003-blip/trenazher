@@ -183,7 +183,7 @@ function rebuildSubjects(){
     let inp=document.createElement('input');inp.type='checkbox';inp.value=k;
     if(selectedSubjects.size===0&&k===first)inp.checked=true;
     else if(selectedSubjects.has(k))inp.checked=true;
-    inp.onchange=()=>{if(inp.checked)selectedSubjects.add(k);else selectedSubjects.delete(k);if(selectedSubjects.size===0){let f=Object.keys(SUBJECTS)[0];if(f)selectedSubjects.add(f)};rebuildTopics();updateTopics()};
+    inp.onchange=()=>{if(inp.checked)selectedSubjects.add(k);else selectedSubjects.delete(k);if(selectedSubjects.size===0){let f=Object.keys(SUBJECTS)[0];if(f){selectedSubjects.add(f);let fi=grid.querySelector('input[value="'+f+'"]');if(fi)fi.checked=true}};rebuildTopics();updateTopics()};
     let span=document.createElement('span');span.textContent=k;label.append(inp,span);grid.append(label);
     if(inp.checked)selectedSubjects.add(k);
   });
