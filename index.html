@@ -31,7 +31,7 @@ button,select{font:inherit}button{cursor:pointer;border:1px solid var(--line);bo
   <div class="field"><label>Предметы (можно выбрать несколько)</label><div class="subject-grid" id="subjectGrid"></div></div>
   <div class="field"><label for="topicSelect">Тема</label><select id="topicSelect"><option value="all">Все темы</option></select></div>
  <div class="field"><label>Диапазон вопросов (номера в базе)</label><div class="rangebox"><input type="number" id="rangeFrom" min="1" max="9999" placeholder="№ от, напр. 15" autocomplete="off" aria-label="Диапазон вопросов от"><span>–</span><input type="number" id="rangeTo" min="1" max="9999" placeholder="№ до, напр. 50" autocomplete="off" aria-label="Диапазон вопросов до"></div><p class="subtle" style="margin:5px 0 0;font-size:11px">Пустые поля = без ограничения</p></div>
- <div class="field"><label>Количество вопросов</label><div class="sizes" id="sizes"><button data-size="5" class="active">5</button><button data-size="10">10</button><button data-size="30">30</button><button data-size="60">60</button></div><input type="number" id="customSize" min="1" max="9999" placeholder="Свой вариант, например 15…" autocomplete="off" aria-label="Своё количество вопросов" style="width:100%;margin-top:9px;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:#10131e;color:var(--text);outline:none"></div>
+ <div class="field"><label>Количество вопросов</label><div class="sizes" id="sizes"><button data-size="5" class="active">5</button><button data-size="10">10</button><button data-size="30">30</button><button data-size="60">60</button><button data-size="all">Все</button></div><input type="number" id="customSize" min="1" max="9999" placeholder="Свой вариант, например 15…" autocomplete="off" aria-label="Своё количество вопросов" style="width:100%;margin-top:9px;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:#10131e;color:var(--text);outline:none"></div>
  <label class="checkline"><input type="checkbox" id="shuffleQ" checked> Перемешать вопросы</label>
  <label class="checkline"><input type="checkbox" id="shuffleA" checked> Перемешать варианты ответов</label>
  <div class="actions">
@@ -201,13 +201,13 @@ function rebuildTopics(){
 function subsLabel(){return [...selectedSubjects].join(', ')}
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2100)}
 rebuildSubjects();rebuildTopics();$('topicSelect').onchange=updateTopics;
-document.querySelectorAll('[data-size]').forEach(b=>b.onclick=()=>{size=+b.dataset.size;$('customSize').value='';document.querySelectorAll('[data-size]').forEach(x=>x.classList.toggle('active',x===b))});
+document.querySelectorAll('[data-size]').forEach(b=>b.onclick=()=>{size=b.dataset.size==='all'?'all':+b.dataset.size;$('customSize').value='';document.querySelectorAll('[data-size]').forEach(x=>x.classList.toggle('active',x===b))});
 $('customSize').oninput=function(){let v=parseInt(this.value);if(!isNaN(v)&&v>=1){size=v;document.querySelectorAll('[data-size]').forEach(x=>x.classList.remove('active'))}};
 function start(list,kind='normal'){
   if(!list.length){toast('В этой подборке пока нет вопросов');return}
   mode=kind;exam=(kind==='exam');
   session=$('shuffleQ').checked?shuffle(list):[...list];if(kind!=='normal'&&$('shuffleQ').checked)session=shuffle(list);
-  if(kind==='normal')session=session.slice(0,Math.min(size,session.length));
+  if(kind==='normal'&&size!=='all')session=session.slice(0,Math.min(size,session.length));
   if(kind==='exam')session=shuffle(selectedSubjectPool()).slice(0,30);
   index=0;wrongQueue=[];isRetry=false;sessionCorrect=0;sessionAnswered=0;
   $('welcome').classList.add('hidden');$('results').classList.add('hidden');$('quiz').classList.remove('hidden');showQuestion();
