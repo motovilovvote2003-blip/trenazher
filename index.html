@@ -39,6 +39,7 @@ button,select{font:inherit}button{cursor:pointer;border:1px solid var(--line);bo
   <button id="examBtn">🎓 Режим экзамена</button>
   <button id="favBtn">★ Решать избранное</button>
   <button id="mistakesBtn">↻ Повторить ошибки</button>
+  <button id="blitzBtn">⚡ Блиц</button>
   <button id="reviewBtn">📋 Вопросы с ответами</button>
   <button class="quiet" id="resetStats">Сбросить статистику</button>
  </div>
@@ -95,10 +96,10 @@ const QUESTIONS=[{"topic":"Острое хроническое воспален�
 const SUBJECTS={"Патология":["Острое хроническое воспаление.","Антигистаминные препараты","Аллергии","Вакцины","Общие принципы антибактериальной терапии","Глюкокортикостероиды","Воспаление: классификация, этиология, патогенез и патоморфология, клиническая","Иммунная система. Современные представления о лимфопоэзе. Возможности метода","Иммунологические методы","Микробиологические аспекты воспалительных заболеваний различной","Фаготерапия","Выбор нестероидных противовоспалительных средств у больных с коморбидной","Основные принципы иммунной терапии.","Свежее"],"ОЗЗ":["Общественное здоровье и организация здравоохранения.","Международная классификация болезней","Медицинская статистика","Виды и порядок медицинской помощи","Управление в здравоохранении","Правовые основы и страхование","Демография и показатели здоровья","Врачебная комиссия и нетрудоспособность","Заболеваемость населения","Инвалидность и социальная защита","Принципы охраны здоровья","Новое"],"МЧС":["Организация спасения пострадавших в ЧС на территории Московской области. Первая помощь.","Основные аспекты медицинского обеспечения в ЧС. Готовность учреждений здравоохранения к приему пострадавших и защите от ЧС","Основные жизнеугрожающие состояния в ЧС: шок, ОДН, травмы грудной клетки","Острые травмы головы, шеи, спины и живота","Острые травмы конечностей и тазового кольца. Ишемическая травма, отрыв сегмента конечности","Термические травмы. Отравление продуктами горения.","Особенности организации и работы в ЧС РХБ-генеза.","Острая радиационная травма","Острая химическая травма","Поражения биопатогенами, вызывающими ЧС","Новенькое"],"Ортопедия":["Обследование в клинике ортопедической стоматологии.","Ортопедическое лечение дефектов коронковой части зуба","Лечение частичной потери зубов.","Полная потеря зубов"],"Психология и педагогика":["Психология.","Педагогика.","New"]};
 const $=id=>document.getElementById(id);
 let size=5,session=[],index=0,active=null,checked=false,wrongQueue=[],isRetry=false,sessionCorrect=0,sessionAnswered=0,mode='normal',exam=false,examResults=[];
-const emptyStore=()=>({attempts:0,correct:0,solved:[],mistakes:[],favorites:[]});
+const emptyStore=()=>({attempts:0,correct:0,solved:[],mistakes:[],favorites:[],mistakeCount:{}});
 let accounts={},currentUser=null;
 function loadAccounts(){try{return JSON.parse(localStorage.getItem('quizAccounts'))||{}}catch(e){return{}}}
-function loadUser(u){try{return JSON.parse(localStorage.getItem('quizUser_'+u))||emptyStore()}catch(e){return emptyStore()}}
+function loadUser(u){try{let st=JSON.parse(localStorage.getItem('quizUser_'+u))||emptyStore();if(!st.mistakeCount)st.mistakeCount={};return st}catch(e){return emptyStore()}}
 function persistAccounts(){localStorage.setItem('quizAccounts',JSON.stringify(accounts))}
 let store=emptyStore();
 let selectedSubjects=new Set();
@@ -243,8 +244,8 @@ function check(){
   if(checked)return;let chosen2=selectedIds();if(!chosen2.length){toast('Сначала выберите ответ');return}
   checked=true;let right2=active.options.map((o,i)=>o.correct?i:null).filter(x=>x!==null);
   let ok2=chosen2.length===right2.length&&right2.every(x=>chosen2.includes(x));
-  sessionAnswered++;store.attempts++;if(ok2){sessionCorrect++;store.correct++;let id=QUESTIONS.indexOf(active);if(!store.solved.includes(id))store.solved.push(id);store.mistakes=store.mistakes.filter(x=>x!==id)}
-  else{let id=QUESTIONS.indexOf(active);if(!store.mistakes.includes(id))store.mistakes.push(id);if(!wrongQueue.includes(active))wrongQueue.push(active)}
+  sessionAnswered++;store.attempts++;if(ok2){sessionCorrect++;store.correct++;let id=QUESTIONS.indexOf(active);if(!store.solved.includes(id))store.solved.push(id);store.mistakes=store.mistakes.filter(x=>x!==id);if(store.mistakeCount[id]){delete store.mistakeCount[id]}}
+  else{let id=QUESTIONS.indexOf(active);if(!store.mistakes.includes(id))store.mistakes.push(id);store.mistakeCount[id]=(store.mistakeCount[id]||0)+1;if(!wrongQueue.includes(active))wrongQueue.push(active)}
   save();
  document.querySelectorAll('.answer').forEach((el)=>{let inp=el.querySelector('input');let opt=active.options[+inp.value];el.classList.add('disabled');if(opt.correct)el.classList.add('correct');else if(inp.checked)el.classList.add('wrong');inp.disabled=true});
  $('feedback').className='feedback '+(ok2?'good':'bad');$('feedback').textContent=ok2?'✓ Верно! Отличная работа.':'✕ Есть ошибка. Правильный ответ выделен зелёным. Этот вопрос вернётся в конце тренировки.';
@@ -291,6 +292,18 @@ function startExam(){examResults=[];start(QUESTIONS,'exam')}
 $('examBtn').onclick=startExam;
 $('favBtn').onclick=()=>start(store.favorites.map(i=>QUESTIONS[i]).filter(Boolean),'favorites');
 $('mistakesBtn').onclick=()=>start(store.mistakes.map(i=>QUESTIONS[i]).filter(Boolean),'mistakes');
+function startBlitz(){
+  const blitzSubjects=['Патология','ОЗЗ','МЧС','Психология и педагогика'];
+  let cand=store.mistakes.map(i=>QUESTIONS[i]).filter(q=>q&&blitzSubjects.includes(q.subject));
+  cand.sort((a,b)=>(store.mistakeCount[QUESTIONS.indexOf(b)]||0)-(store.mistakeCount[QUESTIONS.indexOf(a)]||0));
+  if(cand.length>10)cand=cand.slice(0,10);
+  if(cand.length<10){
+    let pool=QUESTIONS.filter(q=>blitzSubjects.includes(q.subject)&&!cand.includes(q));
+    while(cand.length<10&&pool.length){cand.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0])}
+  }
+  start(cand,'blitz');
+}
+$('blitzBtn').onclick=startBlitz;
 $('checkBtn').onclick=check;$('nextBtn').onclick=next;
 $('favoriteToggle').onclick=()=>{let id=QUESTIONS.indexOf(active);if(store.favorites.includes(id))store.favorites=store.favorites.filter(x=>x!==id);else store.favorites.push(id);save();$('favoriteToggle').textContent=store.favorites.includes(id)?'★':'☆';$('favoriteToggle').classList.toggle('saved',store.favorites.includes(id));toast(store.favorites.includes(id)?'Добавлено в избранное':'Удалено из избранного')};
 $('resetStats').onclick=()=>{if(confirm('Сбросить статистику, список ошибок и избранное?')){store={attempts:0,correct:0,solved:[],mistakes:[],favorites:[]};save();toast('Статистика сброшена')}};
